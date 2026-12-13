@@ -89,10 +89,10 @@ export function bridgeStoreToAsyncIterable<T>(
             // parks on. `wake()` resolves the current deferred and arms a fresh one for the next park.
             let latest: { readonly value: T } | undefined;
             let failure: { readonly error: unknown } | undefined;
-            let deferred = Promise.withResolvers<void>();
+            let deferred = createDeferred();
             const wake = () => {
                 const { resolve } = deferred;
-                deferred = Promise.withResolvers<void>();
+                deferred = createDeferred();
                 resolve();
             };
 
@@ -141,4 +141,13 @@ export function bridgeStoreToAsyncIterable<T>(
             }
         },
     };
+}
+
+// `Promise.withResolvers` is not available in Node 20, which this package supports.
+function createDeferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+    let resolve!: () => void;
+    const promise = new Promise<void>(r => {
+        resolve = r;
+    });
+    return { promise, resolve };
 }

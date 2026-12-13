@@ -181,4 +181,21 @@ describe('bridgeStoreToAsyncIterable', () => {
         await it.return!(undefined);
         expect(fake.listenerCount()).toBe(0);
     });
+
+    it('yields values when `Promise.withResolvers` is unavailable', async () => {
+        expect.assertions(1);
+        // Node 20 does not implement `Promise.withResolvers`.
+        const withResolvers = Object.getOwnPropertyDescriptor(Promise, 'withResolvers')!;
+        // @ts-expect-error `withResolvers` is not optional.
+        delete Promise.withResolvers;
+        try {
+            const fake = createFakeStore<number>();
+            const it = bridgeStoreToAsyncIterable(fake.store, new AbortController().signal)[Symbol.asyncIterator]();
+            const pull = it.next();
+            fake.emit({ data: 1, error: undefined, status: 'loaded' });
+            await expect(pull).resolves.toEqual({ done: false, value: 1 });
+        } finally {
+            Object.defineProperty(Promise, 'withResolvers', withResolvers);
+        }
+    });
 });
